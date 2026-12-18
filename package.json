@@ -1,0 +1,21 @@
+{
+  "name": "darwin-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace darwin-client",
+    "build": "npm run build --workspace darwin-client",
+    "typecheck": "npm run typecheck --workspace darwin-client",
+    "e2e": "playwright test"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "typescript": "^5.9.3"
+  }
+}
