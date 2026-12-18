@@ -1,5 +1,7 @@
 # Darwin
 
+[Open the live app](https://darwin-eight-alpha.vercel.app)
+
 An adaptive learning companion built with React, TypeScript, Flask, Firebase Authentication, Gemini, and PostgreSQL. Ask a question, choose your starting level, and explore an explanation through everyday analogies, worked steps, or a concise overview.
 
 ## What works
@@ -60,7 +62,7 @@ Set `TEST_DATABASE_URL` to a dedicated PostgreSQL database whose name ends in `_
 
 ## Vercel deployment
 
-Import the repository with its root directory set to the repository root. `vercel.json` builds the Vite client and serves Flask through `api/index.py`. Use Python 3.12 and Node 24. Set all variables from `.env.example` in the project's environment settings; mark `GEMINI_API_KEY` and `DATABASE_URL` sensitive. The Firebase web variables must be available during the frontend build, and server variables must be available to the Python function.
+Import the repository with its root directory set to the repository root and the application preset set to **Other**. `vercel.json` builds the Vite client and serves Flask through `api/index.py`. Use Python 3.12 and Node 24. Set all variables from `.env.example` in the project's environment settings; mark `GEMINI_API_KEY` and `DATABASE_URL` sensitive. The Firebase web variables must be available during the frontend build, and server variables must be available to the Python function.
 
 `GET /api/health` is a public liveness probe. `GET /api/session` and `POST /api/explain` require authentication. A successful health probe alone does not prove the provider or database is configured.
 
