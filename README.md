@@ -2,17 +2,22 @@
 
 [Open the live app](https://darwin-eight-alpha.vercel.app)
 
-An adaptive learning companion built with React, TypeScript, Flask, Firebase Authentication, Gemini, and PostgreSQL. Ask a question, choose your starting level, and explore an explanation through everyday analogies, worked steps, or a concise overview.
+An education platform built with React, TypeScript, Flask, Firebase Authentication, Gemini, and PostgreSQL. Explore starter lessons, practice new concepts, save lessons for later, and get an explanation from an AI tutor that adapts to your level and interests.
+
+![Darwin student dashboard with subjects, lesson recommendations, and learning progress](docs/screenshots/dashboard.png)
 
 ## What works
 
 - Email/password signup, sign-in, sign-out, and password recovery through Firebase.
+- Student dashboard, searchable subject catalog, and eight starter lessons across mathematics, physics, computer science, biology, chemistry, and humanities.
+- Worked examples and practice questions with answer feedback. Completing a practice question correctly earns lesson progress.
+- Saved lessons and progress persist in browser storage, separately for each signed-in account. These are local study records, not verified academic grades or cross-device records.
 - Protected Gemini explanations that use the learner's level, preferred explanation style, interests, and recent conversation.
 - Responsive learning workspace, starter questions, Markdown answers, and separate study threads within the current tab.
 - Voice input with the browser's speech recognition, plus explicit read-aloud controls where supported. Voice transcripts use the same authenticated API as typed questions.
 - Recoverable errors: the question stays in the composer so it can be retried. A transient provider failure receives at most one automatic retry.
 
-Threads and learner preferences are held in memory and disappear on reload. This version does not store conversations in a database. Firebase retains sign-in state using its SDK. Questions, recent conversation, and the chosen learner profile are sent to Gemini when you ask for an explanation. Browser speech recognition may use the browser vendor's speech service.
+Threads and tutor preferences are held in memory and disappear on reload. Saved lesson IDs, completed lesson IDs, and the most recently opened lesson are stored in this browser under the account's user ID. No conversation text is stored in browser storage or in the application database. Firebase retains sign-in state using its SDK. Questions, recent conversation, and the chosen learner profile are sent to Gemini when you ask for an explanation. Opening a lesson or preparing a tutor question does not make a model request. Browser speech recognition may use the browser vendor's speech service.
 
 ## Security and usage
 
@@ -58,7 +63,7 @@ npm audit
 .venv/Scripts/python -m pip_audit -r requirements.txt
 ```
 
-Set `TEST_DATABASE_URL` to a dedicated PostgreSQL database whose name ends in `_test` to include the three real database tests. They truncate only the usage table in that test database and check concurrency, per-user limits, and burst limits. Without this variable they are skipped. Browser tests intercept Firebase and model HTTP responses; they never use a real Gemini key. Backend tests cover JWT validation, rejected requests, sanitized failures, quota reservations, and retry behavior.
+Set `TEST_DATABASE_URL` to a dedicated PostgreSQL database whose name ends in `_test` to include the three real database tests. They truncate only the usage table in that test database and check concurrency, per-user limits, and burst limits. Without this variable they are skipped. Browser tests intercept Firebase and model HTTP responses; they never use a real Gemini key. They cover catalog search, subject navigation, saved lessons, earned practice progress, tutor context and history, voice input, safe rendering, layouts at 320/768/1024/1440 pixels, and automated WCAG checks with axe. Backend tests cover JWT validation, rejected requests, sanitized failures, quota reservations, and retry behavior.
 
 ## Vercel deployment
 

@@ -1,4 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+const browserErrors = new WeakMap<Page, string[]>();
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  browserErrors.set(page, errors);
+  page.on("pageerror", (error) => errors.push(error.message));
+});
+test.afterEach(async ({ page }) => {
+  expect(browserErrors.get(page)).toEqual([]);
+});
 const token =
   [
     { alg: "RS256", typ: "JWT" },
@@ -62,7 +72,7 @@ async function signIn(page: Page) {
     .fill("a lengthy test password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: /something click/ }),
+    page.getByRole("heading", { name: /Welcome back, Patrick/ }),
   ).toBeVisible();
 }
 
@@ -72,6 +82,11 @@ test("sign-in screen offers signup and recovery", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Welcome to Darwin" }),
   ).toBeVisible();
+  if (process.env.DARWIN_SCREENSHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-education-signin.png`,
+      fullPage: true,
+    });
   await page
     .getByRole("button", { name: "Create an account", exact: true })
     .click();
@@ -81,7 +96,7 @@ test("sign-in screen offers signup and recovery", async ({ page }) => {
     .getByRole("button", { name: "Forgot password?", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Find your way back" }),
+    page.getByRole("heading", { name: "Reset your password" }),
   ).toBeVisible();
 });
 
@@ -111,9 +126,10 @@ test("learner settings and history reach the protected API", async ({
   await signIn(page);
   if (process.env.DARWIN_SCREENSHOT_DIR)
     await page.screenshot({
-      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-workspace-desktop.png`,
+      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-education-dashboard-desktop.png`,
       fullPage: true,
     });
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
   await page.getByLabel("Where are you starting?").selectOption("intermediate");
   await page.getByLabel(/Step by step/).check();
   await page.getByLabel("Something you’re into").fill("football");
@@ -141,6 +157,7 @@ test("provider errors preserve the question for retry", async ({ page }) => {
     }),
   );
   await signIn(page);
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
   await page
     .getByLabel("Your question", { exact: true })
     .fill("Why is the sky blue?");
@@ -170,6 +187,7 @@ test("untrusted model HTML and script links do not execute", async ({
     }),
   );
   await signIn(page);
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
   await page
     .getByLabel("Your question", { exact: true })
     .fill("Explain something.");
@@ -219,6 +237,7 @@ test("voice transcript goes through the same API and retains voice mode", async 
     });
   });
   await signIn(page);
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
   await page.getByRole("button", { name: "Ask by voice", exact: true }).click();
   await expect(page.getByLabel("Your question", { exact: true })).toHaveValue(
     "How does gravity work?",
@@ -229,7 +248,7 @@ test("voice transcript goes through the same API and retains voice mode", async 
   ).toBeVisible();
 });
 
-test("mobile layout, topic starters, and new thread controls work", async ({
+test("mobile dashboard, profile, topic starters, and new questions work", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -241,9 +260,10 @@ test("mobile layout, topic starters, and new thread controls work", async ({
   ).toBeTruthy();
   if (process.env.DARWIN_SCREENSHOT_DIR)
     await page.screenshot({
-      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-workspace-mobile.png`,
+      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-education-dashboard-mobile.png`,
       fullPage: true,
     });
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
   await page
     .getByRole("button", { name: "Learning profile", exact: true })
     .click();
@@ -252,13 +272,226 @@ test("mobile layout, topic starters, and new thread controls work", async ({
     .getByRole("button", { name: "Learning profile", exact: true })
     .click();
   await page
-    .getByRole("button", { name: /The science of everyday things/ })
+    .getByRole("button", { name: "Explore how the world works", exact: true })
     .click();
   await expect(page.getByLabel("Your question", { exact: true })).toHaveValue(
-    "Why does the sky change color at sunset?",
+    "How does gravity work?",
   );
-  await page.getByRole("button", { name: /A new question/ }).click();
+  await page.getByRole("button", { name: "New question", exact: true }).click();
   await expect(page.getByLabel("Your question", { exact: true })).toHaveValue(
     "",
   );
+});
+
+test("subject navigation and lesson search show real catalog results", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page
+    .getByRole("button", { name: /^Mathematics 2 starter lessons/ })
+    .click();
+  await expect(page.locator(".lesson-card")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", {
+      name: "Making sense of functions",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByLabel("Search lessons", { exact: true }).fill("atom");
+  await expect(page.locator(".lesson-card")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Inside an atom", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Search lessons", { exact: true })
+    .fill("unmatched search");
+  await expect(
+    page.getByRole("heading", { name: "No lessons found" }),
+  ).toBeVisible();
+  await page.getByLabel("Search lessons", { exact: true }).fill("");
+  await expect(page.locator(".lesson-card")).toHaveCount(8);
+});
+
+test("saved lessons persist and progress is earned by a correct practice answer", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Save Your first programming variables",
+      exact: true,
+    })
+    .click();
+  await page.getByRole("button", { name: /^My learning/ }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Your first programming variables",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: /Welcome back/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^My learning/ }).click();
+  await page
+    .getByRole("button", {
+      name: "Your first programming variables",
+      exact: true,
+    })
+    .click();
+  await page.getByLabel("3", { exact: true }).check();
+  await page.getByRole("button", { name: "Check answer", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Not quite");
+  await page.getByLabel("6", { exact: true }).check();
+  await page.getByRole("button", { name: "Check answer", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Lesson completed");
+  if (process.env.DARWIN_SCREENSHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-education-lesson.png`,
+      fullPage: true,
+    });
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByText("You’ve completed 1 lesson. Keep building on it.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^My learning/ }).click();
+  await page.getByRole("tab", { name: /Completed/ }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Your first programming variables",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: /Saved lessons/ }).click();
+  await page
+    .getByRole("button", {
+      name: "Unsave Your first programming variables",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Make room for your next idea" }),
+  ).toBeVisible();
+});
+
+test("a lesson can be taken into the tutor without using quota automatically", async ({
+  page,
+}) => {
+  let calls = 0;
+  await page.route("**/api/explain", (route) => {
+    calls++;
+    return route.fulfill({
+      json: {
+        answer: "A function maps inputs to outputs.",
+        remaining: 19,
+        source: "gemini",
+      },
+    });
+  });
+  await signIn(page);
+  await page
+    .getByRole("button", { name: "Making sense of functions", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Ask Darwin", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your personal AI tutor" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Your question", { exact: true })).toHaveValue(
+    /making sense of functions/,
+  );
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Ask Darwin", exact: true }).click();
+  await expect(
+    page.getByText("A function maps inputs to outputs.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
+  await expect(
+    page.getByText("A function maps inputs to outputs.", { exact: true }),
+  ).toBeVisible();
+  expect(calls).toBe(1);
+  if (process.env.DARWIN_SCREENSHOT_DIR)
+    await page.screenshot({
+      path: `${process.env.DARWIN_SCREENSHOT_DIR}/darwin-education-tutor.png`,
+      fullPage: true,
+    });
+});
+
+for (const width of [320, 768, 1024, 1440])
+  test(`education pages fit a ${width}px viewport`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 980 });
+    await signIn(page);
+    const noOverflow = async () =>
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+    await noOverflow();
+    await page.getByRole("button", { name: "Subjects", exact: true }).click();
+    await noOverflow();
+    await page
+      .getByRole("button", {
+        name: "Your first programming variables",
+        exact: true,
+      })
+      .click();
+    await noOverflow();
+    await page.getByRole("button", { name: "AI tutor", exact: true }).click();
+    await noOverflow();
+  });
+
+test("the education interface passes WCAG accessibility checks", async ({
+  page,
+}) => {
+  const violations: unknown[] = [];
+  const check = async () => {
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    violations.push(
+      ...result.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => ({
+          target: n.target,
+          summary: n.failureSummary,
+        })),
+      })),
+    );
+  };
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Welcome to Darwin" }),
+  ).toBeVisible();
+  await check();
+  await signIn(page);
+  await check();
+  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await check();
+  await page
+    .getByRole("button", { name: "Making sense of functions", exact: true })
+    .click();
+  await check();
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
+  await check();
+  await page.getByRole("button", { name: /^My learning/ }).click();
+  await check();
+  await page.getByRole("tab", { name: /Saved lessons/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: /Completed/ })).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Your first milestone is ahead" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "AI tutor", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Learning profile", exact: true })
+    .click();
+  await check();
+  expect(violations).toEqual([]);
 });
